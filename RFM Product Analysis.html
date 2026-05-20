@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RFM 客群購買品項分析</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #ffffff;
+  --surface: #f8f9fb;
+  --surface2: #f0f2f5;
+  --border: #e4e7ec;
+  --text: #1a1d23;
+  --muted: #8a92a0;
+  --b2b-0: #2563eb;
+  --b2b-1: #7c3aed;
+  --b2b-2: #dc2626;
+  --b2c-0: #0891b2;
+  --b2c-1: #ea580c;
+  --b2c-2: #d97706;
+  --b2c-3: #16a34a;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans TC', sans-serif;
+  font-weight: 400;
+  min-height: 100vh;
+  padding: 48px 40px;
+  max-width: 1300px;
+  margin: 0 auto;
+}
+
+/* Header */
+header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 40px;
+  padding-bottom: 28px;
+  border-bottom: 2px solid var(--text);
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.header-left {}
+.header-left .kicker {
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+.header-left h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+.header-left .meta {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.meta-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+/* Tabs */
+.tab-group {
+  display: flex;
+  gap: 0;
+  border: 1.5px solid var(--text);
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+.tab {
+  padding: 10px 24px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: 'Noto Sans TC', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  border-right: 1.5px solid var(--text);
+}
+.tab:last-child { border-right: none; }
+.tab.active {
+  background: var(--text);
+  color: white;
+}
+.tab:hover:not(.active) { background: var(--surface); }
+
+/* Section */
+.section { display: none; }
+.section.active { display: block; }
+
+/* Cluster grid */
+.clusters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 2px;
+  background: var(--text);
+  border: 2px solid var(--text);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 2px;
+}
+
+.cluster-card {
+  background: var(--bg);
+  padding: 0;
+  transition: background 0.15s;
+}
+
+.cluster-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.cluster-color-bar {
+  width: 4px;
+  height: 40px;
+  border-radius: 2px;
+  margin-right: 14px;
+  flex-shrink: 0;
+}
+.cluster-header-text {}
+.cluster-header-text h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+.cluster-header-text .sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  display: flex;
+  gap: 10px;
+}
+.cluster-body { padding: 20px 24px; }
+
+/* Toggle buttons */
+.view-toggle {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.vbtn {
+  padding: 5px 12px;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  border-radius: 5px;
+  font-size: 11px;
+  font-family: 'Noto Sans TC', sans-serif;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.vbtn.active {
+  border-color: var(--text);
+  background: var(--text);
+  color: white;
+}
+
+/* Category view */
+.cat-view, .product-view { display: none; }
+.cat-view.show, .product-view.show { display: block; }
+
+.section-label {
+  font-size: 10.5px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+/* Category bars */
+.cat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+.cat-name {
+  width: 78px;
+  font-size: 12px;
+  color: var(--text);
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.bar-track {
+  flex: 1;
+  height: 7px;
+  background: var(--surface2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.9s cubic-bezier(.4,0,.2,1);
+}
+.cat-pct {
+  width: 36px;
+  text-align: right;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Product list */
+.product-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.product-item:last-child { border-bottom: none; }
+.product-rank {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  width: 20px;
+  flex-shrink: 0;
+}
+.product-name {
+  font-size: 12.5px;
+  flex: 1;
+  line-height: 1.4;
+  font-weight: 400;
+}
+.product-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 130px;
+  flex-shrink: 0;
+}
+.product-bar-track {
+  flex: 1;
+  height: 5px;
+  background: var(--surface2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.product-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+.product-sales {
+  font-family: 'DM Mono', monospace;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  width: 72px;
+  text-align: right;
+}
+
+/* Insight */
+.insight {
+  margin-top: 18px;
+  padding: 13px 15px;
+  background: var(--surface);
+  border-left: 3px solid var(--text);
+  border-radius: 0 6px 6px 0;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: #3d4451;
+}
+.insight strong { font-weight: 700; color: var(--text); }
+
+/* Summary table */
+.summary-section {
+  border: 2px solid var(--text);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+.summary-header {
+  padding: 16px 24px;
+  background: var(--text);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th {
+  text-align: left;
+  padding: 11px 18px;
+  font-size: 10.5px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1.5px solid var(--border);
+  font-weight: 600;
+  background: var(--surface);
+}
+td {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  line-height: 1.6;
+}
+tr:last-child td { border-bottom: none; }
+.tag {
+  display: inline-block;
+  border: 1.5px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  margin: 2px 3px 2px 0;
+  font-weight: 500;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="kicker">商業分析 · 期末報告 · 第四組</div>
+    <h1>RFM 客群購買品項分析</h1>
+    <div class="meta">
+      <span class="meta-item"><span class="meta-dot"></span>資料來源：RapidMiner K-Means 分群結果</span>
+      <span class="meta-item"><span class="meta-dot"></span>B2B 23,918 位會員</span>
+      <span class="meta-item"><span class="meta-dot"></span>B2C 100,691 位會員</span>
+    </div>
+  </div>
+  <div class="tab-group">
+    <button class="tab active" onclick="switchTab('b2b',this)">B2B 企業客戶</button>
+    <button class="tab" onclick="switchTab('b2c',this)">B2C 一般消費者</button>
+  </div>
+</header>
+
+<!-- ===================== B2B ===================== -->
+<div id="b2b" class="section active">
+<div class="clusters-grid">
+
+  <!-- 高單價採購企業 -->
+  <div class="cluster-card">
+    <div class="cluster-header">
+      <div class="cluster-color-bar" style="background:var(--b2b-0)"></div>
+      <div class="cluster-header-text">
+        <h3>高單價採購企業</h3>
+        <div class="sub">
+          <span>Cluster 0</span>
+          <span>2,712 人 · 11%</span>
+          <span style="color:var(--b2b-0);font-weight:600">M 值最高</span>
+        </div>
+      </div>
+    </div>
+    <div class="cluster-body">
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="toggleView(this,'cat-b2b-0','prod-b2b-0')">品類分布</button>
+        <button class="vbtn" onclick="toggleView(this,'prod-b2b-0','cat-b2b-0')">Top 10 品項</button>
+      </div>
+      <div id="cat-b2b-0" class="cat-view show">
+        <div class="section-label">各品類銷售金額佔比</div>
+        <div class="cat-row"><span class="cat-name">電腦周邊</span><div class="bar-track"><div class="bar-fill" style="width:74.3%;background:var(--b2b-0)"></div></div><span class="cat-pct">74.3%</span></div>
+        <div class="cat-row"><span class="cat-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:14.7%;background:#93c5fd"></div></div><span class="cat-pct">14.7%</span></div>
+        <div class="cat-row"><span class="cat-name">音響/耳機</span><div class="bar-track"><div class="bar-fill" style="width:3.7%;background:#93c5fd"></div></div><span class="cat-pct">3.7%</span></div>
+        <div class="cat-row"><span class="cat-name">電池/UPS</span><div class="bar-track"><div class="bar-fill" style="width:2.5%;background:#93c5fd"></div></div><span class="cat-pct">2.5%</span></div>
+        <div class="cat-row"><span class="cat-name">影音線材</span><div class="bar-track"><div class="bar-fill" style="width:1.6%;background:#93c5fd"></div></div><span class="cat-pct">1.6%</span></div>
+        <div class="cat-row"><span class="cat-name">風扇/散熱</span><div class="bar-track"><div class="bar-fill" style="width:1.1%;background:#93c5fd"></div></div><span class="cat-pct">1.1%</span></div>
+        <div class="cat-row"><span class="cat-name">軟體授權</span><div class="bar-track"><div class="bar-fill" style="width:1.0%;background:#93c5fd"></div></div><span class="cat-pct">1.0%</span></div>
+        <div class="cat-row"><span class="cat-name">電源/延長線</span><div class="bar-track"><div class="bar-fill" style="width:0.9%;background:#93c5fd"></div></div><span class="cat-pct">0.9%</span></div>
+      </div>
+      <div id="prod-b2b-0" class="product-view">
+        <div class="section-label">Top 10 購買品項（依銷售金額）</div>
+        <div class="product-item"><span class="product-rank">01</span><span class="product-name">印表機 EPSON L1455 A3+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:100%;background:var(--b2b-0)"></div></div><span class="product-sales">$447,810</span></div></div>
+        <div class="product-item"><span class="product-rank">02</span><span class="product-name">無線路由器 ASUS AC66U+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:95.8%;background:var(--b2b-0)"></div></div><span class="product-sales">$429,121</span></div></div>
+        <div class="product-item"><span class="product-rank">03</span><span class="product-name">Windows 10 專業版 64bit</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:75.3%;background:var(--b2b-0)"></div></div><span class="product-sales">$337,267</span></div></div>
+        <div class="product-item"><span class="product-rank">04</span><span class="product-name">CPU Intel i5-7400 四核</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:72.1%;background:var(--b2b-0)"></div></div><span class="product-sales">$322,866</span></div></div>
+        <div class="product-item"><span class="product-rank">05</span><span class="product-name">Office 2016 家用版 PKC</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:68.5%;background:var(--b2b-0)"></div></div><span class="product-sales">$306,923</span></div></div>
+        <div class="product-item"><span class="product-rank">06</span><span class="product-name">NAS Synology DS718+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:65.0%;background:var(--b2b-0)"></div></div><span class="product-sales">$291,062</span></div></div>
+        <div class="product-item"><span class="product-rank">07</span><span class="product-name">筆電 ASUS S410UA 灰</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:64.2%;background:var(--b2b-0)"></div></div><span class="product-sales">$287,470</span></div></div>
+        <div class="product-item"><span class="product-rank">08</span><span class="product-name">筆電 ASUS X542UR 金</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:63.4%;background:var(--b2b-0)"></div></div><span class="product-sales">$283,802</span></div></div>
+        <div class="product-item"><span class="product-rank">09</span><span class="product-name">交換器 D-Link DGS-1024D</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:62.9%;background:var(--b2b-0)"></div></div><span class="product-sales">$281,637</span></div></div>
+        <div class="product-item"><span class="product-rank">10</span><span class="product-name">投影機 EPSON EB-X05</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:61.1%;background:var(--b2b-0)"></div></div><span class="product-sales">$273,601</span></div></div>
+      </div>
+      <div class="insight"><strong>洞察：</strong>印表機、NAS、CPU、軟體授權、交換器同時出現，顯示這群企業客戶以<strong>辦公室整體建置</strong>為主要需求，單次採購品項多樣且金額高。建議提供<strong>企業整廠採購方案</strong>與專屬業務服務。</div>
+    </div>
+  </div>
+
+  <!-- 高頻購買企業 -->
+  <div class="cluster-card">
+    <div class="cluster-header">
+      <div class="cluster-color-bar" style="background:var(--b2b-1)"></div>
+      <div class="cluster-header-text">
+        <h3>高頻購買企業</h3>
+        <div class="sub">
+          <span>Cluster 1</span>
+          <span>10,229 人 · 43%</span>
+          <span style="color:var(--b2b-1);font-weight:600">F 值最高</span>
+        </div>
+      </div>
+    </div>
+    <div class="cluster-body">
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="toggleView(this,'cat-b2b-1','prod-b2b-1')">品類分布</button>
+        <button class="vbtn" onclick="toggleView(this,'prod-b2b-1','cat-b2b-1')">Top 10 品項</button>
+      </div>
+      <div id="cat-b2b-1" class="cat-view show">
+        <div class="section-label">各品類銷售金額佔比</div>
+        <div class="cat-row"><span class="cat-name">電腦周邊</span><div class="bar-track"><div class="bar-fill" style="width:66.7%;background:var(--b2b-1)"></div></div><span class="cat-pct">66.7%</span></div>
+        <div class="cat-row"><span class="cat-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:16.3%;background:#c4b5fd"></div></div><span class="cat-pct">16.3%</span></div>
+        <div class="cat-row"><span class="cat-name">影音線材</span><div class="bar-track"><div class="bar-fill" style="width:5.4%;background:#c4b5fd"></div></div><span class="cat-pct">5.4%</span></div>
+        <div class="cat-row"><span class="cat-name">音響/耳機</span><div class="bar-track"><div class="bar-fill" style="width:4.5%;background:#c4b5fd"></div></div><span class="cat-pct">4.5%</span></div>
+        <div class="cat-row"><span class="cat-name">電池/UPS</span><div class="bar-track"><div class="bar-fill" style="width:3.2%;background:#c4b5fd"></div></div><span class="cat-pct">3.2%</span></div>
+        <div class="cat-row"><span class="cat-name">電源/延長線</span><div class="bar-track"><div class="bar-fill" style="width:2.5%;background:#c4b5fd"></div></div><span class="cat-pct">2.5%</span></div>
+        <div class="cat-row"><span class="cat-name">風扇/散熱</span><div class="bar-track"><div class="bar-fill" style="width:1.1%;background:#c4b5fd"></div></div><span class="cat-pct">1.1%</span></div>
+        <div class="cat-row"><span class="cat-name">軟體授權</span><div class="bar-track"><div class="bar-fill" style="width:0.2%;background:#c4b5fd"></div></div><span class="cat-pct">0.2%</span></div>
+      </div>
+      <div id="prod-b2b-1" class="product-view">
+        <div class="section-label">Top 10 購買品項（依銷售金額）</div>
+        <div class="product-item"><span class="product-rank">01</span><span class="product-name">SSD 美光 MX500 500G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:100%;background:var(--b2b-1)"></div></div><span class="product-sales">$712,843</span></div></div>
+        <div class="product-item"><span class="product-rank">02</span><span class="product-name">無線路由器 ASUS AC66U+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:66.2%;background:var(--b2b-1)"></div></div><span class="product-sales">$472,270</span></div></div>
+        <div class="product-item"><span class="product-rank">03</span><span class="product-name">無線路由器 ASUS N18U</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:60.6%;background:var(--b2b-1)"></div></div><span class="product-sales">$431,848</span></div></div>
+        <div class="product-item"><span class="product-rank">04</span><span class="product-name">SSD 美光 MX500 250G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:57.0%;background:var(--b2b-1)"></div></div><span class="product-sales">$406,351</span></div></div>
+        <div class="product-item"><span class="product-rank">05</span><span class="product-name">無線網卡 ASUS AC1300UHP</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:55.3%;background:var(--b2b-1)"></div></div><span class="product-sales">$394,383</span></div></div>
+        <div class="product-item"><span class="product-rank">06</span><span class="product-name">SSD 美光 BX500 240G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:52.9%;background:var(--b2b-1)"></div></div><span class="product-sales">$376,998</span></div></div>
+        <div class="product-item"><span class="product-rank">07</span><span class="product-name">硬碟 NAS 專用 4TB</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:52.1%;background:var(--b2b-1)"></div></div><span class="product-sales">$371,361</span></div></div>
+        <div class="product-item"><span class="product-rank">08</span><span class="product-name">Raspberry Pi 3B+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:52.0%;background:var(--b2b-1)"></div></div><span class="product-sales">$370,410</span></div></div>
+        <div class="product-item"><span class="product-rank">09</span><span class="product-name">螢幕 LG 22MP58VQ</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:48.5%;background:var(--b2b-1)"></div></div><span class="product-sales">$345,302</span></div></div>
+        <div class="product-item"><span class="product-rank">10</span><span class="product-name">鍵鼠組 Logitech MK270</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:45.6%;background:var(--b2b-1)"></div></div><span class="product-sales">$324,744</span></div></div>
+      </div>
+      <div class="insight"><strong>洞察：</strong>SSD 多容量版本同時出現（500G / 250G / 240G），加上 Raspberry Pi，推測這群客戶為<strong>IT 服務商或系統整合商</strong>，定期補貨耗材與開發板。建議推出<strong>批量訂購合約</strong>搭配優先出貨服務。</div>
+    </div>
+  </div>
+
+  <!-- 流失風險企業 -->
+  <div class="cluster-card">
+    <div class="cluster-header">
+      <div class="cluster-color-bar" style="background:var(--b2b-2)"></div>
+      <div class="cluster-header-text">
+        <h3>流失風險企業</h3>
+        <div class="sub">
+          <span>Cluster 2</span>
+          <span>10,977 人 · 46%</span>
+          <span style="color:var(--b2b-2);font-weight:600">R 值最高（最久未購）</span>
+        </div>
+      </div>
+    </div>
+    <div class="cluster-body">
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="toggleView(this,'cat-b2b-2','prod-b2b-2')">品類分布</button>
+        <button class="vbtn" onclick="toggleView(this,'prod-b2b-2','cat-b2b-2')">Top 10 品項</button>
+      </div>
+      <div id="cat-b2b-2" class="cat-view show">
+        <div class="section-label">各品類銷售金額佔比</div>
+        <div class="cat-row"><span class="cat-name">電腦周邊</span><div class="bar-track"><div class="bar-fill" style="width:66.1%;background:var(--b2b-2)"></div></div><span class="cat-pct">66.1%</span></div>
+        <div class="cat-row"><span class="cat-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:14.3%;background:#fca5a5"></div></div><span class="cat-pct">14.3%</span></div>
+        <div class="cat-row"><span class="cat-name">影音線材</span><div class="bar-track"><div class="bar-fill" style="width:6.4%;background:#fca5a5"></div></div><span class="cat-pct">6.4%</span></div>
+        <div class="cat-row"><span class="cat-name">音響/耳機</span><div class="bar-track"><div class="bar-fill" style="width:5.5%;background:#fca5a5"></div></div><span class="cat-pct">5.5%</span></div>
+        <div class="cat-row"><span class="cat-name">電池/UPS</span><div class="bar-track"><div class="bar-fill" style="width:3.4%;background:#fca5a5"></div></div><span class="cat-pct">3.4%</span></div>
+        <div class="cat-row"><span class="cat-name">電源/延長線</span><div class="bar-track"><div class="bar-fill" style="width:3.0%;background:#fca5a5"></div></div><span class="cat-pct">3.0%</span></div>
+        <div class="cat-row"><span class="cat-name">風扇/散熱</span><div class="bar-track"><div class="bar-fill" style="width:1.0%;background:#fca5a5"></div></div><span class="cat-pct">1.0%</span></div>
+        <div class="cat-row"><span class="cat-name">轉接插頭</span><div class="bar-track"><div class="bar-fill" style="width:0.2%;background:#fca5a5"></div></div><span class="cat-pct">0.2%</span></div>
+      </div>
+      <div id="prod-b2b-2" class="product-view">
+        <div class="section-label">Top 10 購買品項（依銷售金額）</div>
+        <div class="product-item"><span class="product-rank">01</span><span class="product-name">SSD 美光 MX500 500G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:100%;background:var(--b2b-2)"></div></div><span class="product-sales">$283,739</span></div></div>
+        <div class="product-item"><span class="product-rank">02</span><span class="product-name">印表機 EPSON L565 連供</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:73.6%;background:var(--b2b-2)"></div></div><span class="product-sales">$208,710</span></div></div>
+        <div class="product-item"><span class="product-rank">03</span><span class="product-name">無線路由器 ASUS AC66U+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:73.4%;background:var(--b2b-2)"></div></div><span class="product-sales">$208,210</span></div></div>
+        <div class="product-item"><span class="product-rank">04</span><span class="product-name">SSD 美光 MX500 250G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:72.7%;background:var(--b2b-2)"></div></div><span class="product-sales">$206,174</span></div></div>
+        <div class="product-item"><span class="product-rank">05</span><span class="product-name">隨身碟 SanDisk Ultra 128G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:67.5%;background:var(--b2b-2)"></div></div><span class="product-sales">$191,377</span></div></div>
+        <div class="product-item"><span class="product-rank">06</span><span class="product-name">螢幕 Acer ET241Y</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:66.0%;background:var(--b2b-2)"></div></div><span class="product-sales">$187,231</span></div></div>
+        <div class="product-item"><span class="product-rank">07</span><span class="product-name">鍵鼠組 Logitech MK270</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:58.3%;background:var(--b2b-2)"></div></div><span class="product-sales">$165,324</span></div></div>
+        <div class="product-item"><span class="product-rank">08</span><span class="product-name">無線網卡 ASUS AC1300UHP</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:56.2%;background:var(--b2b-2)"></div></div><span class="product-sales">$159,294</span></div></div>
+        <div class="product-item"><span class="product-rank">09</span><span class="product-name">印表機 EPSON L6190</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:52.3%;background:var(--b2b-2)"></div></div><span class="product-sales">$148,360</span></div></div>
+        <div class="product-item"><span class="product-rank">10</span><span class="product-name">外接硬碟 創見 4TB</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:49.3%;background:var(--b2b-2)"></div></div><span class="product-sales">$139,877</span></div></div>
+      </div>
+      <div class="insight"><strong>洞察：</strong>品項與高頻購買群高度重疊（SSD、路由器），代表這群客戶不是沒有需求，而是<strong>轉移到競爭對手</strong>。可針對上次購買的 SSD 推送<strong>容量升級通知</strong>，或以連供印表機耗材為切入點召回。</div>
+    </div>
+  </div>
+
+</div><!-- clusters-grid -->
+
+<div class="summary-section">
+  <div class="summary-header">B2B 各群體行銷策略建議（基於實際購買品項）</div>
+  <table>
+    <tr><th>群體</th><th>實際主力品項</th><th>推薦行銷方向</th></tr>
+    <tr>
+      <td style="color:var(--b2b-0);font-weight:600">高單價採購企業</td>
+      <td>印表機、NAS、CPU、軟體授權、交換器 → 辦公室整體建置</td>
+      <td><span class="tag">企業整廠採購方案</span><span class="tag">專屬業務服務</span><span class="tag">分期付款</span></td>
+    </tr>
+    <tr>
+      <td style="color:var(--b2b-1);font-weight:600">高頻購買企業</td>
+      <td>SSD 多容量版本、Raspberry Pi、NAS 硬碟 → IT服務/系統整合商</td>
+      <td><span class="tag">批量訂購合約</span><span class="tag">優先出貨</span><span class="tag">新品優先通知</span></td>
+    </tr>
+    <tr>
+      <td style="color:var(--b2b-2);font-weight:600">流失風險企業</td>
+      <td>品項與高頻群重疊但規模縮小 → 已流失至競爭對手</td>
+      <td><span class="tag">SSD 升級版推送</span><span class="tag">印表機耗材切入</span><span class="tag">限時回購折扣</span></td>
+    </tr>
+  </table>
+</div>
+</div>
+
+<!-- ===================== B2C ===================== -->
+<div id="b2c" class="section">
+<div class="clusters-grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr))">
+
+  <!-- 高頻消費客群 -->
+  <div class="cluster-card">
+    <div class="cluster-header">
+      <div class="cluster-color-bar" style="background:var(--b2c-0)"></div>
+      <div class="cluster-header-text">
+        <h3>高頻消費客群</h3>
+        <div class="sub"><span>Cluster 0</span><span>24,451 人 · 24%</span><span style="color:var(--b2c-0);font-weight:600">F 值最高</span></div>
+      </div>
+    </div>
+    <div class="cluster-body">
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="toggleView(this,'cat-b2c-0','prod-b2c-0')">品類分布</button>
+        <button class="vbtn" onclick="toggleView(this,'prod-b2c-0','cat-b2c-0')">Top 10 品項</button>
+      </div>
+      <div id="cat-b2c-0" class="cat-view show">
+        <div class="section-label">各品類銷售金額佔比</div>
+        <div class="cat-row"><span class="cat-name">電腦周邊</span><div class="bar-track"><div class="bar-fill" style="width:66.6%;background:var(--b2c-0)"></div></div><span class="cat-pct">66.6%</span></div>
+        <div class="cat-row"><span class="cat-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:13.9%;background:#67e8f9"></div></div><span class="cat-pct">13.9%</span></div>
+        <div class="cat-row"><span class="cat-name">音響/耳機</span><div class="bar-track"><div class="bar-fill" style="width:7.6%;background:#67e8f9"></div></div><span class="cat-pct">7.6%</span></div>
+        <div class="cat-row"><span class="cat-name">影音線材</span><div class="bar-track"><div class="bar-fill" style="width:5.1%;background:#67e8f9"></div></div><span class="cat-pct">5.1%</span></div>
+        <div class="cat-row"><span class="cat-name">電池/UPS</span><div class="bar-track"><div class="bar-fill" style="width:2.9%;background:#67e8f9"></div></div><span class="cat-pct">2.9%</span></div>
+        <div class="cat-row"><span class="cat-name">電源/延長線</span><div class="bar-track"><div class="bar-fill" style="width:2.4%;background:#67e8f9"></div></div><span class="cat-pct">2.4%</span></div>
+        <div class="cat-row"><span class="cat-name">風扇/散熱</span><div class="bar-track"><div class="bar-fill" style="width:1.1%;background:#67e8f9"></div></div><span class="cat-pct">1.1%</span></div>
+      </div>
+      <div id="prod-b2c-0" class="product-view">
+        <div class="section-label">Top 10 購買品項（依銷售金額）</div>
+        <div class="product-item"><span class="product-rank">01</span><span class="product-name">SSD 美光 MX500 500G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:100%;background:var(--b2c-0)"></div></div><span class="product-sales">$1,098,000</span></div></div>
+        <div class="product-item"><span class="product-rank">02</span><span class="product-name">無線路由器 ASUS AC66U+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:59.1%;background:var(--b2c-0)"></div></div><span class="product-sales">$648,737</span></div></div>
+        <div class="product-item"><span class="product-rank">03</span><span class="product-name">無線網卡 ASUS AC1300UHP</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:48.8%;background:var(--b2c-0)"></div></div><span class="product-sales">$536,322</span></div></div>
+        <div class="product-item"><span class="product-rank">04</span><span class="product-name">SSD 美光 MX500 250G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:44.0%;background:var(--b2c-0)"></div></div><span class="product-sales">$483,224</span></div></div>
+        <div class="product-item"><span class="product-rank">05</span><span class="product-name">風扇 IRIS HD15 循環扇</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:39.6%;background:var(--b2c-0)"></div></div><span class="product-sales">$435,106</span></div></div>
+        <div class="product-item"><span class="product-rank">06</span><span class="product-name">滑鼠 Logitech G102 6000dpi</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:37.6%;background:var(--b2c-0)"></div></div><span class="product-sales">$412,367</span></div></div>
+        <div class="product-item"><span class="product-rank">07</span><span class="product-name">隨身碟 SanDisk Ultra 128G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:36.2%;background:var(--b2c-0)"></div></div><span class="product-sales">$397,857</span></div></div>
+        <div class="product-item"><span class="product-rank">08</span><span class="product-name">螢幕 ASUS VZ249H</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:36.1%;background:var(--b2c-0)"></div></div><span class="product-sales">$396,818</span></div></div>
+        <div class="product-item"><span class="product-rank">09</span><span class="product-name">外接硬碟 Toshiba 1TB</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:34.9%;background:var(--b2c-0)"></div></div><span class="product-sales">$383,227</span></div></div>
+        <div class="product-item"><span class="product-rank">10</span><span class="product-name">螢幕 Acer ET241Y</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:34.5%;background:var(--b2c-0)"></div></div><span class="product-sales">$379,333</span></div></div>
+      </div>
+      <div class="insight"><strong>洞察：</strong>SSD 兩種容量同時上榜、滑鼠、螢幕、隨身碟並列，品項橫跨多個周邊類別，是典型的<strong>定期升級 3C 族群</strong>。建議推送<strong>SSD 1TB 容量升級方案</strong>及螢幕新款比較，提升客單價。</div>
+    </div>
+  </div>
+
+  <!-- 流失風險客群 -->
+  <div class="cluster-card">
+    <div class="cluster-header">
+      <div class="cluster-color-bar" style="background:var(--b2c-1)"></div>
+      <div class="cluster-header-text">
+        <h3>流失風險客群</h3>
+        <div class="sub"><span>Cluster 1</span><span>30,698 人 · 30%</span><span style="color:var(--b2c-1);font-weight:600">R 值最高（最久未購）</span></div>
+      </div>
+    </div>
+    <div class="cluster-body">
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="toggleView(this,'cat-b2c-1','prod-b2c-1')">品類分布</button>
+        <button class="vbtn" onclick="toggleView(this,'prod-b2c-1','cat-b2c-1')">Top 10 品項</button>
+      </div>
+      <div id="cat-b2c-1" class="cat-view show">
+        <div class="section-label">各品類銷售金額佔比</div>
+        <div class="cat-row"><span class="cat-name">電腦周邊</span><div class="bar-track"><div class="bar-fill" style="width:65.2%;background:var(--b2c-1)"></div></div><span class="cat-pct">65.2%</span></div>
+        <div class="cat-row"><span class="cat-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:12.6%;background:#fdba74"></div></div><span class="cat-pct">12.6%</span></div>
+        <div class="cat-row"><span class="cat-name">音響/耳機</span><div class="bar-track"><div class="bar-fill" style="width:7.6%;background:#fdba74"></div></div><span class="cat-pct">7.6%</span></div>
+        <div class="cat-row"><span class="cat-name">影音線材</span><div class="bar-track"><div class="bar-fill" style="width:6.4%;background:#fdba74"></div></div><span class="cat-pct">6.4%</span></div>
+        <div class="cat-row"><span class="cat-name">電池/UPS</span><div class="bar-track"><div class="bar-fill" style="width:3.6%;background:#fdba74"></div></div><span class="cat-pct">3.6%</span></div>
+        <div class="cat-row"><span class="cat-name">電源/延長線</span><div class="bar-track"><div class="bar-fill" style="width:3.0%;background:#fdba74"></div></div><span class="cat-pct">3.0%</span></div>
+        <div class="cat-row"><span class="cat-name">風扇/散熱</span><div class="bar-track"><div class="bar-fill" style="width:1.0%;background:#fdba74"></div></div><span class="cat-pct">1.0%</span></div>
+      </div>
+      <div id="prod-b2c-1" class="product-view">
+        <div class="section-label">Top 10 購買品項（依銷售金額）</div>
+        <div class="product-item"><span class="product-rank">01</span><span class="product-name">隨身碟 SanDisk Ultra 128G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:100%;background:var(--b2c-1)"></div></div><span class="product-sales">$330,158</span></div></div>
+        <div class="product-item"><span class="product-rank">02</span><span class="product-name">螢幕 人因 MD3056DV</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:79.5%;background:var(--b2c-1)"></div></div><span class="product-sales">$262,623</span></div></div>
+        <div class="product-item"><span class="product-rank">03</span><span class="product-name">鍵鼠組 Logitech MK270</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:76.0%;background:var(--b2c-1)"></div></div><span class="product-sales">$250,873</span></div></div>
+        <div class="product-item"><span class="product-rank">04</span><span class="product-name">外接硬碟 Toshiba 2TB</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:75.8%;background:var(--b2c-1)"></div></div><span class="product-sales">$250,323</span></div></div>
+        <div class="product-item"><span class="product-rank">05</span><span class="product-name">螢幕 Acer ET241Y</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:72.3%;background:var(--b2c-1)"></div></div><span class="product-sales">$238,792</span></div></div>
+        <div class="product-item"><span class="product-rank">06</span><span class="product-name">SSD 美光 MX500 500G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:69.1%;background:var(--b2c-1)"></div></div><span class="product-sales">$228,021</span></div></div>
+        <div class="product-item"><span class="product-rank">07</span><span class="product-name">滑鼠 Logitech G402 4000dpi</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:68.3%;background:var(--b2c-1)"></div></div><span class="product-sales">$225,644</span></div></div>
+        <div class="product-item"><span class="product-rank">08</span><span class="product-name">無線路由器 ASUS AC66U+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:68.1%;background:var(--b2c-1)"></div></div><span class="product-sales">$224,990</span></div></div>
+        <div class="product-item"><span class="product-rank">09</span><span class="product-name">隨身碟 SanDisk Ultra 64G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:67.5%;background:var(--b2c-1)"></div></div><span class="product-sales">$222,668</span></div></div>
+        <div class="product-item"><span class="product-rank">10</span><span class="product-name">SSD 美光 MX500 250G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:65.1%;background:var(--b2c-1)"></div></div><span class="product-sales">$214,896</span></div></div>
+      </div>
+      <div class="insight"><strong>洞察：</strong>隨身碟 64G/128G 同時出現，且螢幕品牌偏入門款，顯示這群客戶以<strong>中低單價產品</strong>為主，對價格敏感。可透過<strong>限時折扣碼</strong>或「上次買 64G，現在升級 256G 只要 XX 元」的個人化推播召回。</div>
+    </div>
+  </div>
+
+  <!-- 高單價偶發客群 -->
+  <div class="cluster-card">
+    <div class="cluster-header">
+      <div class="cluster-color-bar" style="background:var(--b2c-2)"></div>
+      <div class="cluster-header-text">
+        <h3>高單價偶發客群</h3>
+        <div class="sub"><span>Cluster 2</span><span>15,525 人 · 15%</span><span style="color:var(--b2c-2);font-weight:600">M 值最高</span></div>
+      </div>
+    </div>
+    <div class="cluster-body">
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="toggleView(this,'cat-b2c-2','prod-b2c-2')">品類分布</button>
+        <button class="vbtn" onclick="toggleView(this,'prod-b2c-2','cat-b2c-2')">Top 10 品項</button>
+      </div>
+      <div id="cat-b2c-2" class="cat-view show">
+        <div class="section-label">各品類銷售金額佔比</div>
+        <div class="cat-row"><span class="cat-name">電腦周邊</span><div class="bar-track"><div class="bar-fill" style="width:71.8%;background:var(--b2c-2)"></div></div><span class="cat-pct">71.8%</span></div>
+        <div class="cat-row"><span class="cat-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:14.2%;background:#fcd34d"></div></div><span class="cat-pct">14.2%</span></div>
+        <div class="cat-row"><span class="cat-name">音響/耳機</span><div class="bar-track"><div class="bar-fill" style="width:10.4%;background:#fcd34d"></div></div><span class="cat-pct">10.4%</span></div>
+        <div class="cat-row"><span class="cat-name">影音線材</span><div class="bar-track"><div class="bar-fill" style="width:1.2%;background:#fcd34d"></div></div><span class="cat-pct">1.2%</span></div>
+        <div class="cat-row"><span class="cat-name">電池/UPS</span><div class="bar-track"><div class="bar-fill" style="width:1.0%;background:#fcd34d"></div></div><span class="cat-pct">1.0%</span></div>
+        <div class="cat-row"><span class="cat-name">風扇/散熱</span><div class="bar-track"><div class="bar-fill" style="width:0.6%;background:#fcd34d"></div></div><span class="cat-pct">0.6%</span></div>
+        <div class="cat-row"><span class="cat-name">電源/延長線</span><div class="bar-track"><div class="bar-fill" style="width:0.4%;background:#fcd34d"></div></div><span class="cat-pct">0.4%</span></div>
+      </div>
+      <div id="prod-b2c-2" class="product-view">
+        <div class="section-label">Top 10 購買品項（依銷售金額）</div>
+        <div class="product-item"><span class="product-rank">01</span><span class="product-name">無線路由器 ASUS AC66U+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:100%;background:var(--b2c-2)"></div></div><span class="product-sales">$1,007,977</span></div></div>
+        <div class="product-item"><span class="product-rank">02</span><span class="product-name">小豹 AI 音箱 ⭐️</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:96.7%;background:var(--b2c-2)"></div></div><span class="product-sales">$974,409</span></div></div>
+        <div class="product-item"><span class="product-rank">03</span><span class="product-name">SSD 美光 MX500 500G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:65.1%;background:var(--b2c-2)"></div></div><span class="product-sales">$656,385</span></div></div>
+        <div class="product-item"><span class="product-rank">04</span><span class="product-name">螢幕 Acer ET241Y</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:63.0%;background:var(--b2c-2)"></div></div><span class="product-sales">$635,355</span></div></div>
+        <div class="product-item"><span class="product-rank">05</span><span class="product-name">曲面螢幕 Acer ED273</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:62.2%;background:var(--b2c-2)"></div></div><span class="product-sales">$626,727</span></div></div>
+        <div class="product-item"><span class="product-rank">06</span><span class="product-name">耳機 HyperX Cloud II 紅</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:60.1%;background:var(--b2c-2)"></div></div><span class="product-sales">$606,291</span></div></div>
+        <div class="product-item"><span class="product-rank">07</span><span class="product-name">電競鍵盤 Razer 黑寡婦</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:56.8%;background:var(--b2c-2)"></div></div><span class="product-sales">$572,423</span></div></div>
+        <div class="product-item"><span class="product-rank">08</span><span class="product-name">螢幕 ViewSonic VX2776</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:56.0%;background:var(--b2c-2)"></div></div><span class="product-sales">$564,742</span></div></div>
+        <div class="product-item"><span class="product-rank">09</span><span class="product-name">螢幕 ASUS VZ27VQ 27吋</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:55.2%;background:var(--b2c-2)"></div></div><span class="product-sales">$556,899</span></div></div>
+        <div class="product-item"><span class="product-rank">10</span><span class="product-name">耳機 HyperX Revolver S 7.1</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:54.6%;background:var(--b2c-2)"></div></div><span class="product-sales">$550,853</span></div></div>
+      </div>
+      <div class="insight"><strong>洞察：</strong>AI 音箱高居第二名（$974,409），且電競耳機與鍵盤同時出現，顯示這群客戶對<strong>高單價智慧產品與電競設備</strong>有強烈偏好。音響/耳機品類佔比 10.4%，遠高於其他群體，建議主動推送<strong>新款 AI 音箱與高階電競周邊</strong>。</div>
+    </div>
+  </div>
+
+  <!-- 一般消費客群 -->
+  <div class="cluster-card">
+    <div class="cluster-header">
+      <div class="cluster-color-bar" style="background:var(--b2c-3)"></div>
+      <div class="cluster-header-text">
+        <h3>一般消費客群</h3>
+        <div class="sub"><span>Cluster 3</span><span>30,017 人 · 30%</span><span style="color:var(--b2c-3);font-weight:600">基數最大</span></div>
+      </div>
+    </div>
+    <div class="cluster-body">
+      <div class="view-toggle">
+        <button class="vbtn active" onclick="toggleView(this,'cat-b2c-3','prod-b2c-3')">品類分布</button>
+        <button class="vbtn" onclick="toggleView(this,'prod-b2c-3','cat-b2c-3')">Top 10 品項</button>
+      </div>
+      <div id="cat-b2c-3" class="cat-view show">
+        <div class="section-label">各品類銷售金額佔比</div>
+        <div class="cat-row"><span class="cat-name">電腦周邊</span><div class="bar-track"><div class="bar-fill" style="width:66.4%;background:var(--b2c-3)"></div></div><span class="cat-pct">66.4%</span></div>
+        <div class="cat-row"><span class="cat-name">其他</span><div class="bar-track"><div class="bar-fill" style="width:13.9%;background:#86efac"></div></div><span class="cat-pct">13.9%</span></div>
+        <div class="cat-row"><span class="cat-name">音響/耳機</span><div class="bar-track"><div class="bar-fill" style="width:6.7%;background:#86efac"></div></div><span class="cat-pct">6.7%</span></div>
+        <div class="cat-row"><span class="cat-name">影音線材</span><div class="bar-track"><div class="bar-fill" style="width:5.7%;background:#86efac"></div></div><span class="cat-pct">5.7%</span></div>
+        <div class="cat-row"><span class="cat-name">電池/UPS</span><div class="bar-track"><div class="bar-fill" style="width:3.4%;background:#86efac"></div></div><span class="cat-pct">3.4%</span></div>
+        <div class="cat-row"><span class="cat-name">電源/延長線</span><div class="bar-track"><div class="bar-fill" style="width:2.5%;background:#86efac"></div></div><span class="cat-pct">2.5%</span></div>
+        <div class="cat-row"><span class="cat-name">風扇/散熱</span><div class="bar-track"><div class="bar-fill" style="width:1.0%;background:#86efac"></div></div><span class="cat-pct">1.0%</span></div>
+      </div>
+      <div id="prod-b2c-3" class="product-view">
+        <div class="section-label">Top 10 購買品項（依銷售金額）</div>
+        <div class="product-item"><span class="product-rank">01</span><span class="product-name">SSD 美光 MX500 500G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:100%;background:var(--b2c-3)"></div></div><span class="product-sales">$547,794</span></div></div>
+        <div class="product-item"><span class="product-rank">02</span><span class="product-name">無線路由器 ASUS AC66U+</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:76.6%;background:var(--b2c-3)"></div></div><span class="product-sales">$419,747</span></div></div>
+        <div class="product-item"><span class="product-rank">03</span><span class="product-name">無線分享器 人因 MD3080UP</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:72.0%;background:var(--b2c-3)"></div></div><span class="product-sales">$394,629</span></div></div>
+        <div class="product-item"><span class="product-rank">04</span><span class="product-name">外接硬碟 Toshiba 1TB</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:63.3%;background:var(--b2c-3)"></div></div><span class="product-sales">$346,694</span></div></div>
+        <div class="product-item"><span class="product-rank">05</span><span class="product-name">SSD 美光 MX500 250G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:59.8%;background:var(--b2c-3)"></div></div><span class="product-sales">$327,688</span></div></div>
+        <div class="product-item"><span class="product-rank">06</span><span class="product-name">網路攝影機 Logitech C922</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:58.2%;background:var(--b2c-3)"></div></div><span class="product-sales">$319,034</span></div></div>
+        <div class="product-item"><span class="product-rank">07</span><span class="product-name">隨身碟 SanDisk Ultra 128G</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:57.9%;background:var(--b2c-3)"></div></div><span class="product-sales">$316,942</span></div></div>
+        <div class="product-item"><span class="product-rank">08</span><span class="product-name">滑鼠 Logitech G102 6000dpi</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:57.3%;background:var(--b2c-3)"></div></div><span class="product-sales">$313,794</span></div></div>
+        <div class="product-item"><span class="product-rank">09</span><span class="product-name">鍵鼠組 Logitech MK270</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:56.1%;background:var(--b2c-3)"></div></div><span class="product-sales">$307,149</span></div></div>
+        <div class="product-item"><span class="product-rank">10</span><span class="product-name">無線網卡 ASUS AC1300UHP</span><div class="product-bar-wrap"><div class="product-bar-track"><div class="product-bar-fill" style="width:43.8%;background:var(--b2c-3)"></div></div><span class="product-sales">$240,033</span></div></div>
+      </div>
+      <div class="insight"><strong>洞察：</strong>網路攝影機 Logitech C922 進入 Top 10，反映疫情期間<strong>視訊需求帶動購買</strong>。這群基數最大的客群（30%），品項橫跨儲存、網路、輸入設備，適合以<strong>個人化推薦引擎</strong>根據瀏覽紀錄推送，邊際效益最高。</div>
+    </div>
+  </div>
+
+</div><!-- clusters-grid -->
+
+<div class="summary-section">
+  <div class="summary-header">B2C 各群體行銷策略建議（基於實際購買品項）</div>
+  <table>
+    <tr><th>群體</th><th>實際主力品項</th><th>推薦行銷方向</th></tr>
+    <tr>
+      <td style="color:var(--b2c-0);font-weight:600">高頻消費客群</td>
+      <td>SSD 多容量、螢幕多款、路由器 → 定期升級 3C 族群</td>
+      <td><span class="tag">SSD 1TB 升級推薦</span><span class="tag">新款螢幕比較</span><span class="tag">忠誠點數制度</span></td>
+    </tr>
+    <tr>
+      <td style="color:var(--b2c-1);font-weight:600">流失風險客群</td>
+      <td>隨身碟入門款、中低階螢幕 → 價格敏感型消費者</td>
+      <td><span class="tag">限時折扣碼</span><span class="tag">容量升級個人化推播</span><span class="tag">滿額折抵</span></td>
+    </tr>
+    <tr>
+      <td style="color:var(--b2c-2);font-weight:600">高單價偶發客群</td>
+      <td>AI 音箱、電競耳機/鍵盤、大螢幕 → 高單價科技愛好者</td>
+      <td><span class="tag">新款 AI 音箱通知</span><span class="tag">電競周邊組合優惠</span><span class="tag">延伸保固方案</span></td>
+    </tr>
+    <tr>
+      <td style="color:var(--b2c-3);font-weight:600">一般消費客群</td>
+      <td>SSD、路由器、網路攝影機 → 多元中價位需求</td>
+      <td><span class="tag">個人化推薦引擎</span><span class="tag">跨品類滿額折扣</span><span class="tag">組合促銷</span></td>
+    </tr>
+  </table>
+</div>
+</div>
+
+<script>
+function switchTab(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+function toggleView(btn, showId, hideId) {
+  document.getElementById(showId).classList.add('show');
+  document.getElementById(hideId).classList.remove('show');
+  btn.closest('.view-toggle').querySelectorAll('.vbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>
